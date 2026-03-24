@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultra HD WebP Converter | Bulk Processor</title>
+    <style>
+        :root {
+            --primary: #38bdf8;
+            --primary-hover: #0ea5e9;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --success: #10b981;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 650px;
+            background: var(--card);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { font-size: 24px; margin-bottom: 8px; letter-spacing: -0.5px; }
+        p { color: var(--text-dim); font-size: 14px; margin-bottom: 30px; }
+
+        .drop-zone {
+            border: 2px dashed #475569;
+            padding: 40px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(15, 23, 42, 0.3);
+        }
+
+        .drop-zone:hover {
+            border-color: var(--primary);
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        #fileInput { display: none; }
+
+        .file-list {
+            margin-top: 25px;
+            max-height: 300px;
+            overflow-y: auto;
+            text-align: left;
+        }
+
+        .file-item {
+            background: #2d3748;
+            margin-bottom: 8px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; margin-top: -10px; }
+            to { opacity: 1; margin-top: 8px; }
+        }
+
+        .btn-main {
+            background: var(--primary);
+            color: #0f172a;
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            font-size: 15px;
+            display: none;
+            transition: 0.2s;
+        }
+
+        .btn-main:hover { background: var(--primary-hover); transform: translateY(-1px); }
+
+        .download-link {
+            color: var(--success);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid var(--success);
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+
+        .download-link:hover { background: var(--success); color: white; }
+
+        .loader {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid var(--primary);
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Bulk HD Image Converter</h1>
+    <p>Convert PNG/JPG to WebP with High-Fidelity Quality</p>
+
+    <label class="drop-zone" id="dropContainer">
+        <div style="font-size: 30px; margin-bottom: 10px;">📤</div>
+        <strong>Click to Upload Images</strong><br>
+        <span style="font-size: 12px; color: var(--text-dim);">Support multiple files selection</span>
+        <input type="file" id="fileInput" accept="image/*" multiple>
+    </label>
+
+    <div class="file-list" id="fileList"></div>
+
+    <button class="btn-main" id="processBtn">START CONVERSION</button>
+</div>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const processBtn = document.getElementById('processBtn');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let queue = [];
+
+    fileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+
+        queue = files;
+        fileList.innerHTML = "";
+        processBtn.style.display = "block";
+        processBtn.innerText = "START CONVERSION";
+        processBtn.style.background = "var(--primary)";
+
+        files.forEach((file, index) => {
+            const item = document.createElement('div');
+            item.className = 'file-item';
+            item.innerHTML = `
+                <span style="font-size: 13px;">${file.name}</span>
+                <div id="status-${index}" style="font-size: 12px; color: var(--text-dim);">Ready</div>
+            `;
+            fileList.appendChild(item);
+        });
+    });
+
+    processBtn.addEventListener('click', async () => {
+        processBtn.disabled = true;
+        processBtn.innerText = "Processing Files...";
+
+        for (let i = 0; i < queue.length; i++) {
+            const statusEl = document.getElementById(`status-${i}`);
+            statusEl.innerHTML = '<div class="loader"></div>';
+
+            try {
+                const resultUrl = await convertToWebP(queue[i]);
+                const newName = queue[i].name.split('.')[0] + ".webp";
+                statusEl.innerHTML = `<a href="${resultUrl}" download="${newName}" class="download-link">DOWNLOAD</a>`;
+            } catch (err) {
+                statusEl.innerHTML = '<span style="color:#ef4444;">Error</span>';
+            }
+        }
+
+        processBtn.innerText = "CONVERSION COMPLETE";
+        processBtn.style.background = "var(--success)";
+        processBtn.disabled = false;
+    });
+
+    function convertToWebP(file) {
+        return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    // HD Rendering Settings
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0);
+
+                    // High Quality WebP (0.9)
+                    const dataUrl = canvas.toDataURL('image/webp', 0.92);
+                    resolve(dataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+</script>
+
+</body>
+</html>
